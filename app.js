@@ -36,7 +36,7 @@ function addMessage(role,text,extraClass=""){
   welcome.hidden=true;
   const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");
   const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Y":"Z";
-  const bubble=document.createElement("div");bubble.className="bubble "+extraClass;bubble.textContent=text;
+  const bubble=document.createElement("div");bubble.className="bubble "+extraClass;bubble.dir="auto";bubble.textContent=text;
   row.append(avatar,bubble);messages.appendChild(row);row.scrollIntoView({behavior:"smooth",block:"end"});return bubble;
 }
 function renderMessages(){
