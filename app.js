@@ -81,6 +81,23 @@ function renderAssistantContent(element,text){
   if(last<source.length)element.append(document.createTextNode(source.slice(last)));
 }
 
+function appendWebSearchInfo(element,data){
+  const sources=Array.isArray(data.sources)?data.sources:[];
+  const queries=Array.isArray(data.searchQueries)?data.searchQueries:[];
+  if(!sources.length&&!queries.length)return;
+  const section=document.createElement("section");section.className="web-results";
+  const heading=document.createElement("div");heading.className="web-results-heading";heading.textContent="🌐 مصادر من الويب";section.append(heading);
+  sources.forEach(source=>{
+    if(!source||typeof source.url!=="string"||!/^https:\/\//i.test(source.url))return;
+    const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";
+    link.textContent=String(source.title||source.url).slice(0,150);section.append(link);
+  });
+  if(queries.length){
+    const qtitle=document.createElement("div");qtitle.className="web-query-title";qtitle.textContent="عمليات البحث";section.append(qtitle);
+    queries.forEach(query=>{const item=document.createElement("div");item.className="web-query";item.textContent=String(query).slice(0,180);section.append(item);});
+  }
+  element.append(section);
+}
 function addMessage(role,text,extraClass=""){
   welcome.hidden=true;
   const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");
@@ -276,6 +293,7 @@ form.addEventListener("submit",async e=>{
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");renderAssistantContent(pending,data.reply||"I couldn't generate a response. Please try again.");
+    if(webSearchMode)appendWebSearchInfo(pending,data);
     speakText(data.reply||"Please try again.");
     history.push({role:"assistant",content:pending.textContent});history=history.slice(-20);saveCurrent();
     if(attachmentToSend)clearAttachment();
