@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: mode === "programmer" ? SYSTEM_PROMPT + "\n\nPROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation." : SYSTEM_PROMPT }] },
         contents,
-        ...(body.webSearch === true ? { tools: [{ google_search: {} }] } : {}),
+        ...(body.webSearch === true ? { tools: [{ googleSearch: {} }] } : {}),
         generationConfig: { maxOutputTokens: mode === "programmer" ? 4096 : 1200, temperature: body.webSearch === true ? 1.0 : 0.7 }
       })
     });
