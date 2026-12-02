@@ -49,7 +49,9 @@
         <form class="composer" id="chatForm">
           <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
           <button class="attach-button" id="attachButton" type="button" aria-label="Attach image or PDF" title="Attach image or PDF">＋</button>
+          <button class="voice-button" id="voiceButton" type="button" aria-label="Start voice input" title="Speak to ZENTRO">🎙</button>
           <textarea id="promptInput" rows="1" maxlength="6000" placeholder="Message ZENTRO..." aria-label="Message ZENTRO"></textarea>
+          <button class="speak-toggle" id="speakToggle" type="button" aria-pressed="false" aria-label="Enable spoken replies" title="Enable spoken replies">🔈</button>
           <button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button>
         </form>
         <div class="disclaimer">ZENTRO AI can make mistakes. Check important information. <span>✦ INTELLIGENCE WITHOUT LIMITS.</span></div>
