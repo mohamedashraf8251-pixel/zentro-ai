@@ -150,7 +150,7 @@ PROGRAMMER MODE: Act as a careful, senior software development assistant. Help t
     const reply = (result.candidates?.[0]?.content?.parts || [])
       .filter((part) => typeof part.text === "string")
       .map((part) => part.text)
-      .join("\\n")
+      .join("\n")
       .trim();
 
     if (!reply) {
