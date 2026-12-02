@@ -14,9 +14,7 @@ let history=[];
 let busy=false;
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length> thirty ? clean.slice(0,30)+"…" : clean || "New chat";}
-const thirty= thirtyPlaceholder();
-function thirtyPlaceholder(){return  thirtyPlaceholder.value || 30;}
+function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
 function saveAll(){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations.slice(0,50).map(c=>({...c,messages:c.messages.slice(-20)}))));}
   catch(error){console.warn("Could not save conversations",error);}
