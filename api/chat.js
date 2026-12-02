@@ -47,7 +47,7 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const model = "gemini-3.5-flash-lite";
+    const model = body.webSearch === true ? "gemini-3.5-flash" : "gemini-3.5-flash-lite";
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const upstream = await fetch(endpoint, {
       method: "POST",
