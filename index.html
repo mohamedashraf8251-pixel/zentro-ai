@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="ZENTRO AI — Intelligence Without Limits.">
+  <title>ZENTRO AI — Intelligence Without Limits</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/" aria-label="ZENTRO AI home"><span class="brand-mark">Z</span><span>ZENTRO<span class="brand-ai"> AI</span></span></a>
+      <button class="new-chat" id="newChat"><span>＋</span> New chat</button>
+      <div class="side-label">YOUR SPACE</div>
+      <button class="side-link active" id="homeButton"><span>⌂</span> Explore</button>
+      <button class="side-link" id="clearChat"><span>◷</span> Clear conversation</button>
+      <div class="sidebar-bottom">
+        <div class="status-dot"></div><span>Ready to help</span>
+        <div class="sidebar-note">A smarter space for<br>your next big idea.</div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuButton" aria-label="Open menu">☰</button>
+        <div class="topbar-label">AI WORKSPACE <span> / </span> CHAT</div>
+        <div class="topbar-right"><span class="online-dot"></span> Online</div>
+      </header>
+      <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+          <div class="eyebrow"><span class="spark">✦</span> YOUR AI, REIMAGINED</div>
+          <h1>Ideas have no<br><span>限</span><em> limits.</em></h1>
+          <p>Meet your thinking partner. Ask questions, explore ideas, learn something new, or turn a rough thought into something remarkable.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Explain a difficult topic in a simple way."><span>✧</span><b>Learn something</b><small>Make any topic easy to understand</small></button>
+            <button class="suggestion" data-prompt="Help me brainstorm creative ideas for a project."><span>⌁</span><b>Brainstorm ideas</b><small>Find a fresh direction</small></button>
+            <button class="suggestion" data-prompt="Help me write and improve a piece of text."><span>✎</span><b>Write better</b><small>Shape words with confidence</small></button>
+            <button class="suggestion" data-prompt="Help me plan a project step by step."><span>◈</span><b>Make a plan</b><small>Turn goals into clear steps</small></button>
+          </div>
+        </div>
+        <div class="messages" id="messages" aria-live="polite"></div>
+      </section>
+      <footer class="composer-wrap">
+        <form class="composer" id="chatForm">
+          <textarea id="promptInput" rows="1" maxlength="6000" placeholder="Message ZENTRO..." aria-label="Message ZENTRO"></textarea>
+          <button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button>
+        </form>
+        <div class="disclaimer">ZENTRO AI can make mistakes. Check important information. <span>✦ INTELLIGENCE WITHOUT LIMITS.</span></div>
+      </footer>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
