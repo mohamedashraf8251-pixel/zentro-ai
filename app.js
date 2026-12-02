@@ -15,7 +15,11 @@ const speakToggle=document.getElementById("speakToggle");
 const programmerToggle=document.getElementById("programmerToggle");
 const webSearchToggle=document.getElementById("webSearchToggle");
 const imageModeToggle=document.getElementById("imageModeToggle");
-const STORAGE_KEY="zentro-conversations";
+let STORAGE_KEY="zentro-conversations";
+let supabaseClient=null;
+let currentSession=null;
+let authMode="signin";
+let currentUser=null;
 const MAX_FILE_SIZE=3*1024*1024;
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","application/pdf"];
 let conversations=[];
@@ -31,6 +35,117 @@ let programmerMode=false;
 let webSearchMode=false;
 let imageMode=false;
 let finalTranscript="";
+
+const authScreen=document.getElementById("authScreen");
+const appShell=document.getElementById("appShell");
+const authForm=document.getElementById("authForm");
+const authEmail=document.getElementById("authEmail");
+const authPassword=document.getElementById("authPassword");
+const authSubmit=document.getElementById("authSubmit");
+const authSwitch=document.getElementById("authSwitch");
+const authTitle=document.getElementById("authTitle");
+const authSubtitle=document.getElementById("authSubtitle");
+const authMessage=document.getElementById("authMessage");
+const googleAuth=document.getElementById("googleAuth");
+const accountEmail=document.getElementById("accountEmail");
+const signOutButton=document.getElementById("signOutButton");
+
+function showAuthMessage(message,isError=false){
+  authMessage.textContent=message||"";
+  authMessage.classList.toggle("error",isError);
+}
+function renderAuthMode(){
+  const signup=authMode==="signup";
+  authTitle.textContent=signup?"Create your account":"Welcome back";
+  authSubtitle.textContent=signup?"Create an account to save your ZENTRO workspace.":"Sign in to continue to ZENTRO AI.";
+  authSubmit.textContent=signup?"Create account":"Sign in";
+  authPassword.autocomplete=signup?"new-password":"current-password";
+  authSwitch.textContent=signup?"Already have an account? Sign in":"New to ZENTRO? Create an account";
+  showAuthMessage("");
+}
+async function getAuthHeaders(){
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error||!data.session)throw new Error("Your session expired. Please sign in again.");
+  currentSession=data.session;
+  return {"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token};
+}
+async function enterApp(session){
+  if(!session?.user)return;
+  currentSession=session;currentUser=session.user;
+  STORAGE_KEY="zentro-conversations:"+session.user.id;
+  accountEmail.textContent=session.user.email||"Signed in";
+  authScreen.hidden=true;appShell.hidden=false;
+  conversations=[];currentId=null;history=[];
+  loadAll();renderConversationList();renderMessages();
+}
+function leaveApp(){
+  currentSession=null;currentUser=null;conversations=[];currentId=null;history=[];
+  messages.replaceChildren();welcome.hidden=false;conversationList.replaceChildren();
+  appShell.hidden=true;authScreen.hidden=false;authMode="signin";renderAuthMode();
+}
+async function initializeAuth(){
+  try{
+    const configResponse=await fetch("/api/config",{cache:"no-store"});
+    const config=await configResponse.json();
+    if(!configResponse.ok||!config.supabaseUrl||!config.supabaseAnonKey)throw new Error(config.error||"Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel.");
+    if(!window.supabase?.createClient)throw new Error("The authentication library could not load. Refresh the page and try again.");
+    supabaseClient=window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey,{
+      auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+    });
+    const {data,error}=await supabaseClient.auth.getSession();
+    if(error)throw error;
+    if(data.session)await enterApp(data.session);
+    else leaveApp();
+    supabaseClient.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_IN"&&session)enterApp(session);
+      if(event==="SIGNED_OUT")leaveApp();
+      if(event==="TOKEN_REFRESHED"&&session)currentSession=session;
+    });
+  }catch(error){
+    leaveApp();
+    showAuthMessage(error.message||"Authentication setup failed.",true);
+    authSubmit.disabled=true;googleAuth.disabled=true;
+  }
+}
+authSwitch.addEventListener("click",()=>{authMode=authMode==="signin"?"signup":"signin";renderAuthMode();});
+authForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  if(!supabaseClient)return;
+  authSubmit.disabled=true;googleAuth.disabled=true;showAuthMessage(authMode==="signup"?"Creating your account…":"Signing in…");
+  try{
+    const email=authEmail.value.trim();
+    const password=authPassword.value;
+    const result=authMode==="signup"
+      ? await supabaseClient.auth.signUp({email,password})
+      : await supabaseClient.auth.signInWithPassword({email,password});
+    if(result.error)throw result.error;
+    if(authMode==="signup"&&!result.data.session){
+      showAuthMessage("Account created. Check your email to confirm it, then sign in.");
+    }else if(result.data.session){
+      await enterApp(result.data.session);
+      showAuthMessage("");
+    }
+  }catch(error){showAuthMessage(error.message||"Could not complete authentication.",true);}
+  finally{authSubmit.disabled=false;googleAuth.disabled=false;}
+});
+googleAuth.addEventListener("click",async()=>{
+  if(!supabaseClient)return;
+  googleAuth.disabled=true;showAuthMessage("Connecting to Google…");
+  try{
+    const {error}=await supabaseClient.auth.signInWithOAuth({
+      provider:"google",
+      options:{redirectTo:window.location.origin}
+    });
+    if(error)throw error;
+  }catch(error){showAuthMessage(error.message||"Google sign-in failed.",true);googleAuth.disabled=false;}
+});
+signOutButton.addEventListener("click",async()=>{
+  if(!supabaseClient)return;
+  signOutButton.disabled=true;
+  try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;}
+  catch(error){alert(error.message||"Could not sign out.");}
+  finally{signOutButton.disabled=false;}
+});
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
@@ -309,8 +424,8 @@ form.addEventListener("submit",async e=>{
   const pending=addMessage("assistant","ZENTRO is thinking…","typing");
   try{
     const response=imageMode
-      ? await fetch("/api/image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:message})})
-      : await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
+      ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
+      : await fetch("/api/chat",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
@@ -335,4 +450,4 @@ form.addEventListener("submit",async e=>{
     if(history.length)saveCurrent();
   }finally{busy=false;sendButton.disabled=false;attachButton.disabled=false;if(!voiceModeActive)input.focus();else if(!speakReplies)setTimeout(startListening,250);}
 });
-loadAll();renderConversationList();setupVoice();
+setupVoice();initializeAuth();
