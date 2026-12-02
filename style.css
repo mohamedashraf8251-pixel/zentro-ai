@@ -11,3 +11,6 @@
 .conversation-delete{flex-shrink:0;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#778098;cursor:pointer}
 .conversation-delete:hover{background:#38202b;color:#ff9cae}
 .history-empty{padding:8px 10px;color:#69738b;font-size:11px;line-height:1.6}
+
+/* Image and PDF attachments */
+.attach-button{width:38px;height:38px;flex-shrink:0;border:1px solid #343950;border-radius:12px;background:#1b2032;color:#c4b5fd;font-size:23px;line-height:1;cursor:pointer}.attach-button:hover{border-color:#8b7bd0;background:#24223a}.attachment-preview{width:min(850px,100%);margin:0 auto 8px;padding:0 28px;color:#cbd0e0;font-size:12px}.attachment-chip{display:inline-flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid #383451;border-radius:10px;background:#17182a;max-width:100%}.attachment-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}.attachment-remove{border:0;background:none;color:#ff9cae;font-size:17px;cursor:pointer;padding:0 2px}.message-attachment{display:block;margin-top:8px;color:#c4b5fd;font-size:11px}.message-attachment img{display:block;max-width:min(260px,100%);max-height:190px;object-fit:contain;border-radius:9px;margin-top:7px;border:1px solid #343950}@media(max-width:720px){.attachment-preview{padding:0 14px}}
