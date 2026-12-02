@@ -23,6 +23,7 @@ let currentAttachment=null;
 let recognition=null;
 let voiceShouldSend=false;
 let speakReplies=false;
+let voiceModeActive=false;
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
@@ -117,25 +118,57 @@ function clearCurrentChat(){
   if(currentId){deleteConversation(currentId);return;}
   history=[];clearAttachment();messages.replaceChildren();welcome.hidden=false;input.focus();
 }
+function startListening(){
+  if(!voiceModeActive||busy||!recognition)return;
+  try{finalTranscript="";input.value="";recognition.start();}
+  catch(error){setTimeout(()=>{if(voiceModeActive&&!busy)startListening();},500);}
+}
+function stopVoiceMode(){
+  voiceModeActive=false;voiceShouldSend=false;
+  voiceButton.classList.remove("recording");voiceButton.textContent="🎙";voiceButton.title="Start voice conversation";
+  if(recognition){try{recognition.stop();}catch(error){}}
+  if("speechSynthesis" in window)window.speechSynthesis.cancel();
+}
 function speakText(text){
-  if(!speakReplies||!("speechSynthesis" in window))return;
+  if((!speakReplies&&!voiceModeActive)||!("speechSynthesis" in window)){
+    if(voiceModeActive)setTimeout(startListening,250);
+    return;
+  }
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(text);
   utterance.lang=/[\u0600-\u06FF]/.test(text)?"ar-EG":"en-US";
-  utterance.rate=1;window.speechSynthesis.speak(utterance);
+  utterance.rate=1;
+  utterance.onend=()=>{if(voiceModeActive)setTimeout(startListening,350);};
+  utterance.onerror=()=>{if(voiceModeActive)setTimeout(startListening,500);};
+  window.speechSynthesis.speak(utterance);
 }
 function setupVoice(){
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){voiceButton.disabled=true;voiceButton.title="Voice input is not supported in this browser";return;}
   recognition=new SpeechRecognition();recognition.lang="ar-EG";recognition.interimResults=true;recognition.continuous=false;
   let finalTranscript="";
-  recognition.onstart=()=>{voiceButton.classList.add("recording");voiceButton.textContent="■";voiceButton.title="Stop listening";};
+  recognition.onstart=()=>{voiceButton.classList.add("recording");voiceButton.textContent="■";voiceButton.title="Stop voice conversation";};
   recognition.onresult=(event)=>{let interim="";for(let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalTranscript+=t;else interim+=t;}input.value=(finalTranscript+" "+interim).trim();};
-  recognition.onerror=(event)=>{voiceShouldSend=false;if(event.error!=="no-speech"&&event.error!=="aborted")alert("Microphone error: "+event.error);};
-  recognition.onend=()=>{voiceButton.classList.remove("recording");voiceButton.textContent="🎙";voiceButton.title="Speak to ZENTRO";if(voiceShouldSend&&input.value.trim()&&!busy)form.requestSubmit();voiceShouldSend=false;};
-  voiceButton.addEventListener("click",()=>{if(busy)return;if(voiceButton.classList.contains("recording")){voiceShouldSend=true;recognition.stop();}else{finalTranscript="";input.value="";voiceShouldSend=true;try{recognition.start();}catch(e){voiceShouldSend=false;alert("Could not start microphone.");}}});
+  recognition.onerror=(event)=>{if(event.error!=="no-speech"&&event.error!=="aborted"&&voiceModeActive){voiceButton.title="Microphone issue: "+event.error;}};
+  recognition.onend=()=>{
+    voiceButton.classList.remove("recording");voiceButton.textContent=voiceModeActive?"■":"🎙";
+    if(!voiceModeActive)return;
+    if(finalTranscript.trim()&&!busy){input.value=finalTranscript.trim();form.requestSubmit();}
+    else if(!busy)setTimeout(startListening,350);
+  };
+  voiceButton.addEventListener("click",()=>{
+    if(voiceModeActive){stopVoiceMode();return;}
+    if(busy)return;
+    voiceModeActive=true;speakReplies=true;
+    speakToggle.classList.add("active");speakToggle.setAttribute("aria-pressed","true");speakToggle.textContent="🔊";
+    startListening();
+  });
 }
-speakToggle.addEventListener("click",()=>{speakReplies=!speakReplies;speakToggle.classList.toggle("active",speakReplies);speakToggle.setAttribute("aria-pressed",String(speakReplies));speakToggle.textContent=speakReplies?"🔊":"🔈";if(!speakReplies&&"speechSynthesis" in window)window.speechSynthesis.cancel();});
+speakToggle.addEventListener("click",()=>{
+  speakReplies=!speakReplies;speakToggle.classList.toggle("active",speakReplies);
+  speakToggle.setAttribute("aria-pressed",String(speakReplies));speakToggle.textContent=speakReplies?"🔊":"🔈";
+  if(!speakReplies&&"speechSynthesis" in window)window.speechSynthesis.cancel();
+});
 function readFile(file){
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
@@ -165,6 +198,7 @@ input.addEventListener("input",()=>{input.style.height="auto";input.style.height
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
 form.addEventListener("submit",async e=>{
   e.preventDefault();
+  if(voiceModeActive&&"speechSynthesis" in window)window.speechSynthesis.cancel();
   const message=input.value.trim()||(currentAttachment?"Please analyze the attached file and explain its contents.":"");
   if(!message||busy)return;
   busy=true;sendButton.disabled=true;attachButton.disabled=true;input.value="";input.style.height="auto";
@@ -195,6 +229,6 @@ form.addEventListener("submit",async e=>{
     pending.classList.add("error");pending.textContent=err.message||"Connection error. Please try again.";
     history.pop();
     if(history.length)saveCurrent();
-  }finally{busy=false;sendButton.disabled=false;attachButton.disabled=false;input.focus();}
+  }finally{busy=false;sendButton.disabled=false;attachButton.disabled=false;if(!voiceModeActive)input.focus();else if(!speakReplies)setTimeout(startListening,250);}
 });
 loadAll();renderConversationList();setupVoice();
