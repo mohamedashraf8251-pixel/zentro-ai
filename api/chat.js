@@ -12,6 +12,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const body = req.body || {};
+    const mode = body.mode === "programmer" ? "programmer" : "chat";
     if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 20) {
       return res.status(400).json({ error: "Please send a valid conversation." });
     }
@@ -55,7 +56,7 @@ module.exports = async function handler(req, res) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: mode === "programmer" ? SYSTEM_PROMPT + "\\n\\nPROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation." : SYSTEM_PROMPT }] },
         contents,
         generationConfig: { maxOutputTokens: 1200, temperature: 0.7 }
       })
