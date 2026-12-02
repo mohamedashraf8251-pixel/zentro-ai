@@ -10,6 +10,8 @@ const conversationList=document.getElementById("conversationList");
 const fileInput=document.getElementById("fileInput");
 const attachButton=document.getElementById("attachButton");
 const attachmentPreview=document.getElementById("attachmentPreview");
+const voiceButton=document.getElementById("voiceButton");
+const speakToggle=document.getElementById("speakToggle");
 const STORAGE_KEY="zentro-conversations";
 const MAX_FILE_SIZE=3*1024*1024;
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","application/pdf"];
@@ -18,6 +20,9 @@ let currentId=null;
 let history=[];
 let busy=false;
 let currentAttachment=null;
+let recognition=null;
+let voiceShouldSend=false;
+let speakReplies=false;
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
@@ -112,6 +117,25 @@ function clearCurrentChat(){
   if(currentId){deleteConversation(currentId);return;}
   history=[];clearAttachment();messages.replaceChildren();welcome.hidden=false;input.focus();
 }
+function speakText(text){
+  if(!speakReplies||!("speechSynthesis" in window))return;
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(text);
+  utterance.lang=/[\u0600-\u06FF]/.test(text)?"ar-EG":"en-US";
+  utterance.rate=1;window.speechSynthesis.speak(utterance);
+}
+function setupVoice(){
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SpeechRecognition){voiceButton.disabled=true;voiceButton.title="Voice input is not supported in this browser";return;}
+  recognition=new SpeechRecognition();recognition.lang="ar-EG";recognition.interimResults=true;recognition.continuous=false;
+  let finalTranscript="";
+  recognition.onstart=()=>{voiceButton.classList.add("recording");voiceButton.textContent="■";voiceButton.title="Stop listening";};
+  recognition.onresult=(event)=>{let interim="";for(let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalTranscript+=t;else interim+=t;}input.value=(finalTranscript+" "+interim).trim();};
+  recognition.onerror=(event)=>{voiceShouldSend=false;if(event.error!=="no-speech"&&event.error!=="aborted")alert("Microphone error: "+event.error);};
+  recognition.onend=()=>{voiceButton.classList.remove("recording");voiceButton.textContent="🎙";voiceButton.title="Speak to ZENTRO";if(voiceShouldSend&&input.value.trim()&&!busy)form.requestSubmit();voiceShouldSend=false;};
+  voiceButton.addEventListener("click",()=>{if(busy)return;if(voiceButton.classList.contains("recording")){voiceShouldSend=true;recognition.stop();}else{finalTranscript="";input.value="";voiceShouldSend=true;try{recognition.start();}catch(e){voiceShouldSend=false;alert("Could not start microphone.");}}});
+}
+speakToggle.addEventListener("click",()=>{speakReplies=!speakReplies;speakToggle.classList.toggle("active",speakReplies);speakToggle.setAttribute("aria-pressed",String(speakReplies));speakToggle.textContent=speakReplies?"🔊":"🔈";if(!speakReplies&&"speechSynthesis" in window)window.speechSynthesis.cancel();});
 function readFile(file){
   return new Promise((resolve,reject)=>{
     const reader=new FileReader();
@@ -164,6 +188,7 @@ form.addEventListener("submit",async e=>{
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");pending.textContent=data.reply||"I couldn't generate a response. Please try again.";
+    speakText(pending.textContent);
     history.push({role:"assistant",content:pending.textContent});history=history.slice(-20);saveCurrent();
     if(attachmentToSend)clearAttachment();
   }catch(err){
@@ -172,4 +197,4 @@ form.addEventListener("submit",async e=>{
     if(history.length)saveCurrent();
   }finally{busy=false;sendButton.disabled=false;attachButton.disabled=false;input.focus();}
 });
-loadAll();renderConversationList();
+loadAll();renderConversationList();setupVoice();
