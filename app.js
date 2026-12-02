@@ -144,19 +144,28 @@ form.addEventListener("submit",async e=>{
   const message=input.value.trim()||(currentAttachment?"Please analyze the attached file and explain its contents.":"");
   if(!message||busy)return;
   busy=true;sendButton.disabled=true;attachButton.disabled=true;input.value="";input.style.height="auto";
+  const attachmentToSend=currentAttachment;
   history.push({role:"user",content:message});addMessage("user",message);
-  if(currentAttachment){
-    const note=addMessage("user","Attached: "+currentAttachment.name,"");
+  if(attachmentToSend){
+    const note=addMessage("user","");
     note.classList.add("message-attachment");
-    const fileLabel=document.createElement("span");fileLabel.textContent=currentAttachment.mimeType==="application/pdf"?"PDF document":"Image";note.append(fileLabel);
+    if(attachmentToSend.mimeType.startsWith("image/")){
+      const preview=document.createElement("img");
+      preview.src="data:"+attachmentToSend.mimeType+";base64,"+attachmentToSend.data;
+      preview.alt=attachmentToSend.name;
+      note.append(preview);
+    }else{
+      const fileLabel=document.createElement("span");fileLabel.textContent="📄 "+attachmentToSend.name+" (PDF)";note.append(fileLabel);
+    }
   }
   const pending=addMessage("assistant","ZENTRO is thinking…","typing");
   try{
-    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:currentAttachment})});
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");pending.textContent=data.reply||"I couldn't generate a response. Please try again.";
     history.push({role:"assistant",content:pending.textContent});history=history.slice(-20);saveCurrent();
+    if(attachmentToSend)clearAttachment();
   }catch(err){
     pending.classList.add("error");pending.textContent=err.message||"Connection error. Please try again.";
     history.pop();
