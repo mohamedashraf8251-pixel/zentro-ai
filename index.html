@@ -10,7 +10,27 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <div class="app-shell">
+  <section class="auth-screen" id="authScreen" aria-label="ZENTRO account access">
+    <div class="auth-card">
+      <a class="brand auth-brand" href="/" aria-label="ZENTRO AI"><span class="brand-mark">Z</span><span>ZENTRO<span class="brand-ai"> AI</span></span></a>
+      <div class="auth-kicker">YOUR PERSONAL AI WORKSPACE</div>
+      <h1 id="authTitle">Welcome back</h1>
+      <p class="auth-subtitle" id="authSubtitle">Sign in to continue to ZENTRO AI.</p>
+      <form id="authForm" class="auth-form">
+        <label for="authEmail">Email address</label>
+        <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required>
+        <button class="auth-submit" id="authSubmit" type="submit">Sign in</button>
+      </form>
+      <div class="auth-divider"><span>OR</span></div>
+      <button class="google-auth" id="googleAuth" type="button"><span class="google-g">G</span> Continue with Google</button>
+      <button class="auth-switch" id="authSwitch" type="button">New to ZENTRO? Create an account</button>
+      <p class="auth-message" id="authMessage" role="status"></p>
+      <p class="auth-terms">By continuing, you agree to use ZENTRO responsibly.</p>
+    </div>
+  </section>
+  <div class="app-shell" id="appShell" hidden>
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="/" aria-label="ZENTRO AI home"><span class="brand-mark">Z</span><span>ZENTRO<span class="brand-ai"> AI</span></span></a>
       <button class="new-chat" id="newChat"><span>＋</span> New chat</button>
@@ -28,7 +48,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="menuButton" aria-label="Open menu">☰</button>
         <div class="topbar-label">AI WORKSPACE <span> / </span> CHAT</div>
-        <div class="topbar-right"><button class="web-search-toggle" id="webSearchToggle" type="button" aria-pressed="false" title="Enable web search">🌐 Search</button><button class="image-mode-toggle" id="imageModeToggle" type="button" aria-pressed="false" title="Generate an image">🎨 Images</button><button class="programmer-toggle" id="programmerToggle" type="button" aria-pressed="false" title="Enable programmer mode">&lt;/&gt; Programmer</button><span class="online-dot"></span> Online</div>
+        <div class="topbar-right"><div class="account-control"><span id="accountEmail">Account</span><button id="signOutButton" type="button" title="Sign out">↪</button></div><button class="web-search-toggle" id="webSearchToggle" type="button" aria-pressed="false" title="Enable web search">🌐 Search</button><button class="image-mode-toggle" id="imageModeToggle" type="button" aria-pressed="false" title="Generate an image">🎨 Images</button><button class="programmer-toggle" id="programmerToggle" type="button" aria-pressed="false" title="Enable programmer mode">&lt;/&gt; Programmer</button><span class="online-dot"></span> Online</div>
       </header>
       <section class="chat-area" id="chatArea">
         <div class="welcome" id="welcome">
@@ -58,6 +78,7 @@
       </footer>
     </main>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/app.js" defer></script>
 </body>
 </html>
