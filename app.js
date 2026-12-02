@@ -69,19 +69,23 @@ async function getAuthHeaders(){
   currentSession=data.session;
   return {"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token};
 }
+function showAuthScreen(){authScreen.hidden=false;authMode="signin";renderAuthMode();authEmail.focus();}
+function isLoggedIn(){return !!currentUser;}
+function requireLogin(feature){if(isLoggedIn())return true;showAuthScreen();showAuthMessage("سجّل الدخول لاستخدام "+feature+".");return false;}
+function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";}
 async function enterApp(session){
   if(!session?.user)return;
   currentSession=session;currentUser=session.user;
   STORAGE_KEY="zentro-conversations:"+session.user.id;
-  accountEmail.textContent=session.user.email||"Signed in";
+  updateAccountControl();
   authScreen.hidden=true;appShell.hidden=false;
   conversations=[];currentId=null;history=[];
   loadAll();renderConversationList();renderMessages();
 }
 function leaveApp(){
-  currentSession=null;currentUser=null;conversations=[];currentId=null;history=[];
+  currentSession=null;currentUser=null;STORAGE_KEY="zentro-guest-conversations";conversations=[];currentId=null;history=[];
   messages.replaceChildren();welcome.hidden=false;conversationList.replaceChildren();
-  appShell.hidden=true;authScreen.hidden=false;authMode="signin";renderAuthMode();
+  appShell.hidden=false;authScreen.hidden=true;updateAccountControl();loadAll();renderConversationList();renderMessages();
 }
 async function initializeAuth(){
   try{
@@ -104,7 +108,6 @@ async function initializeAuth(){
   }catch(error){
     leaveApp();
     showAuthMessage(error.message||"Authentication setup failed.",true);
-    authSubmit.disabled=true;googleAuth.disabled=true;
   }
 }
 authSwitch.addEventListener("click",()=>{authMode=authMode==="signin"?"signup":"signin";renderAuthMode();});
@@ -140,6 +143,7 @@ googleAuth.addEventListener("click",async()=>{
   }catch(error){showAuthMessage(error.message||"Google sign-in failed.",true);googleAuth.disabled=false;}
 });
 signOutButton.addEventListener("click",async()=>{
+  if(!currentUser){showAuthScreen();return;}
   if(!supabaseClient)return;
   signOutButton.disabled=true;
   try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;}
@@ -336,6 +340,7 @@ function setupVoice(){
     else if(!busy)setTimeout(startListening,350);
   };
   voiceButton.addEventListener("click",()=>{
+    if(!requireLogin("المحادثة الصوتية المستمرة"))return;
     if(voiceModeActive){stopVoiceMode();return;}
     if(busy)return;
     voiceModeActive=true;speakReplies=true;
@@ -344,6 +349,7 @@ function setupVoice(){
   });
 }
 imageModeToggle.addEventListener("click",()=>{
+  if(!requireLogin("إنشاء الصور"))return;
   imageMode=!imageMode;
   imageModeToggle.classList.toggle("active",imageMode);
   imageModeToggle.setAttribute("aria-pressed",String(imageMode));
@@ -352,6 +358,7 @@ imageModeToggle.addEventListener("click",()=>{
   input.placeholder=imageMode?"Describe the image you want to create...":"Message ZENTRO...";
 });
 webSearchToggle.addEventListener("click",()=>{
+  if(!requireLogin("البحث على الإنترنت"))return;
   webSearchMode=!webSearchMode;
   webSearchToggle.classList.toggle("active",webSearchMode);
   webSearchToggle.setAttribute("aria-pressed",String(webSearchMode));
@@ -359,6 +366,7 @@ webSearchToggle.addEventListener("click",()=>{
   webSearchToggle.title=webSearchMode?"Turn off web search":"Enable web search";
 });
 programmerToggle.addEventListener("click",()=>{
+  if(!requireLogin("وضع المبرمج"))return;
   programmerMode=!programmerMode;
   programmerToggle.classList.toggle("active",programmerMode);
   programmerToggle.setAttribute("aria-pressed",String(programmerMode));
@@ -382,7 +390,7 @@ function readFile(file){
     reader.readAsDataURL(file);
   });
 }
-attachButton.addEventListener("click",()=>{if(!busy)fileInput.click();});
+attachButton.addEventListener("click",()=>{if(!busy&&requireLogin("رفع الملفات والصور"))fileInput.click();});
 fileInput.addEventListener("change",async()=>{
   const file=fileInput.files?.[0];if(!file)return;
   if(!ALLOWED_TYPES.includes(file.type)){alert("Supported files: JPG, PNG, WEBP, and PDF.");fileInput.value="";return;}
@@ -406,6 +414,7 @@ form.addEventListener("submit",async e=>{
   if(voiceModeActive&&"speechSynthesis" in window)window.speechSynthesis.cancel();
   const message=input.value.trim()||(currentAttachment?"Please analyze the attached file and explain its contents.":"");
   if(!message||busy)return;
+  if((imageMode||webSearchMode||programmerMode||currentAttachment)&&!requireLogin(imageMode?"إنشاء الصور":webSearchMode?"البحث على الإنترنت":programmerMode?"وضع المبرمج":"رفع الملفات والصور"))return;
   busy=true;sendButton.disabled=true;attachButton.disabled=true;input.value="";input.style.height="auto";
   const attachmentToSend=currentAttachment;
   history.push({role:"user",content:message});addMessage("user",message);
@@ -425,7 +434,7 @@ form.addEventListener("submit",async e=>{
   try{
     const response=imageMode
       ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
-      : await fetch("/api/chat",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
+      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
