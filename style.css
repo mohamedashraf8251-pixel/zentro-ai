@@ -31,3 +31,15 @@
 .code-card pre{margin:0;padding:14px;overflow-x:auto;white-space:pre;tab-size:2}
 .code-card pre code{display:block;color:#dce5fa;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
 .bubble:has(.code-card){white-space:normal}
+
+/* Web search mode and cited sources */
+.web-search-toggle{margin-right:8px;padding:8px 11px;border:1px solid #343950;border-radius:10px;background:#15192a;color:#aeb6ca;font:600 11px 'DM Sans',sans-serif;cursor:pointer;transition:.2s}
+.web-search-toggle:hover{border-color:#67b7c8;color:#fff}
+.web-search-toggle.active{background:linear-gradient(120deg,#173744,#1d2940);border-color:#58b6c8;color:#b9f1fa;box-shadow:0 0 18px #38bdf822}
+.web-results{margin-top:13px;padding:11px 12px;border:1px solid #293b4b;border-radius:11px;background:#101b29;display:flex;flex-direction:column;gap:7px;direction:rtl;text-align:right}
+.web-results-heading{font-size:11px;font-weight:700;color:#9de5ef;margin-bottom:2px}
+.web-results a{color:#9ebce9;font-size:11px;line-height:1.6;text-decoration:none;overflow-wrap:anywhere}
+.web-results a:hover{text-decoration:underline;color:#d0e2ff}
+.web-query-title{font-size:10px;color:#8393a8;margin-top:5px}
+.web-query{font-size:10px;color:#aab7c8;line-height:1.5}
+@media(max-width:720px){.web-search-toggle{margin-right:4px;padding:7px 8px;font-size:10px}}
