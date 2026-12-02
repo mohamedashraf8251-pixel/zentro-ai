@@ -34,8 +34,6 @@ module.exports = async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  const authenticatedUser = await requireSupabaseUser(req, res);
-  if (!authenticatedUser) return;
   if (!process.env.GEMINI_API_KEY) {
     return res.status(503).json({ error: "The AI service is not configured yet." });
   }
@@ -43,6 +41,11 @@ module.exports = async function handler(req, res) {
   try {
     const body = req.body || {};
     const mode = body.mode === "programmer" ? "programmer" : "chat";
+    const hasAttachment = body.attachment !== undefined && body.attachment !== null;
+    if (mode === "programmer" || body.webSearch === true || hasAttachment) {
+      const authenticatedUser = await requireSupabaseUser(req, res);
+      if (!authenticatedUser) return;
+    }
     if (!Array.isArray(body.messages) || body.messages.length === 0 || body.messages.length > 20) {
       return res.status(400).json({ error: "Please send a valid conversation." });
     }
