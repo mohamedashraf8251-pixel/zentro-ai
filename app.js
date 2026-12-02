@@ -13,6 +13,7 @@ const attachmentPreview=document.getElementById("attachmentPreview");
 const voiceButton=document.getElementById("voiceButton");
 const speakToggle=document.getElementById("speakToggle");
 const programmerToggle=document.getElementById("programmerToggle");
+const webSearchToggle=document.getElementById("webSearchToggle");
 const STORAGE_KEY="zentro-conversations";
 const MAX_FILE_SIZE=3*1024*1024;
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","application/pdf"];
@@ -26,6 +27,7 @@ let voiceShouldSend=false;
 let speakReplies=false;
 let voiceModeActive=false;
 let programmerMode=false;
+let webSearchMode=false;
 let finalTranscript="";
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
@@ -198,6 +200,13 @@ function setupVoice(){
     startListening();
   });
 }
+webSearchToggle.addEventListener("click",()=>{
+  webSearchMode=!webSearchMode;
+  webSearchToggle.classList.toggle("active",webSearchMode);
+  webSearchToggle.setAttribute("aria-pressed",String(webSearchMode));
+  webSearchToggle.textContent=webSearchMode?"🌐 Search ON":"🌐 Search";
+  webSearchToggle.title=webSearchMode?"Turn off web search":"Enable web search";
+});
 programmerToggle.addEventListener("click",()=>{
   programmerMode=!programmerMode;
   programmerToggle.classList.toggle("active",programmerMode);
@@ -263,7 +272,7 @@ form.addEventListener("submit",async e=>{
   }
   const pending=addMessage("assistant","ZENTRO is thinking…","typing");
   try{
-    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat"})});
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");renderAssistantContent(pending,data.reply||"I couldn't generate a response. Please try again.");
