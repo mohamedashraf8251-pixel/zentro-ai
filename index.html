@@ -45,7 +45,10 @@
         <div class="messages" id="messages" aria-live="polite"></div>
       </section>
       <footer class="composer-wrap">
+        <div class="attachment-preview" id="attachmentPreview" hidden></div>
         <form class="composer" id="chatForm">
+          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>
+          <button class="attach-button" id="attachButton" type="button" aria-label="Attach image or PDF" title="Attach image or PDF">＋</button>
           <textarea id="promptInput" rows="1" maxlength="6000" placeholder="Message ZENTRO..." aria-label="Message ZENTRO"></textarea>
           <button class="send-button" id="sendButton" type="submit" aria-label="Send message">↑</button>
         </form>
