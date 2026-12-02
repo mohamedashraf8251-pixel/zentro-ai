@@ -20,3 +20,14 @@
 
 /* Programmer mode */
 .programmer-toggle{margin-right:14px;padding:8px 12px;border:1px solid #343950;border-radius:10px;background:#15192a;color:#aeb6ca;font:600 11px 'DM Sans',sans-serif;cursor:pointer;transition:.2s}.programmer-toggle:hover{border-color:#7666bd;color:#fff}.programmer-toggle.active{background:linear-gradient(120deg,#30254e,#1c2940);border-color:#927be0;color:#d7caff;box-shadow:0 0 18px #8b5cf622}.programmer-banner{width:min(850px,100%);margin:0 auto 12px;padding:9px 13px;border:1px solid #4b3c72;border-radius:10px;background:#1b1830;color:#cbbcff;font-size:11px}.programmer-banner[hidden]{display:none}.programmer-banner code{color:#8ee8f4}@media(max-width:720px){.programmer-toggle{margin-right:8px;padding:7px 9px;font-size:10px}}
+
+/* Copyable code cards */
+.code-card{margin:12px 0;border:1px solid #343b53;border-radius:12px;overflow:hidden;background:#090d18;direction:ltr;text-align:left;max-width:100%}
+.code-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 11px;background:#171d2e;border-bottom:1px solid #30364b}
+.code-language{font:600 10px 'DM Sans',sans-serif;letter-spacing:1px;color:#aeb9d3;text-transform:uppercase}
+.code-copy{border:1px solid #424b65;border-radius:7px;padding:5px 10px;background:#222a40;color:#e4e9f7;font:600 11px 'DM Sans',sans-serif;cursor:pointer}
+.code-copy:hover{border-color:#9a87e8;color:#fff}
+.code-copy.copied{color:#86e6bd;border-color:#438d72}
+.code-card pre{margin:0;padding:14px;overflow-x:auto;white-space:pre;tab-size:2}
+.code-card pre code{display:block;color:#dce5fa;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.bubble:has(.code-card){white-space:normal}
