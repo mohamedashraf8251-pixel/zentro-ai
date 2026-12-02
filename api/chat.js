@@ -58,7 +58,7 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: mode === "programmer" ? SYSTEM_PROMPT + "\n\nPROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation." : SYSTEM_PROMPT }] },
         contents,
-        ...(body.webSearch === true ? { tools: [{ googleSearch: {} }] } : {}),
+        ...(body.webSearch === true ? { tools: [{ google_search: {} }] } : {}),
         generationConfig: { maxOutputTokens: mode === "programmer" ? 4096 : 1200, temperature: body.webSearch === true ? 1.0 : 0.7 }
       })
     });
@@ -86,10 +86,11 @@ module.exports = async function handler(req, res) {
       .map((web) => ({ title: String(web.title || web.uri).slice(0, 180), url: web.uri }))
       .filter((source, index, all) => all.findIndex((item) => item.url === source.url) === index)
       .slice(0, 8);
+    const searchEntryPoint = typeof metadata.searchEntryPoint?.renderedContent === "string" ? metadata.searchEntryPoint.renderedContent : "";
     const searchQueries = Array.isArray(metadata.webSearchQueries)
       ? metadata.webSearchQueries.filter((query) => typeof query === "string").slice(0, 5)
       : [];
-    return res.status(200).json({ reply, sources, searchQueries });
+    return res.status(200).json({ reply, sources, searchQueries, searchEntryPoint });
   } catch (error) {
     if (error.message === "Invalid message." || error.message === "Message is empty or too long.") {
       return res.status(400).json({ error: error.message });
