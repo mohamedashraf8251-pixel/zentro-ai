@@ -50,6 +50,13 @@ const googleAuth=document.getElementById("googleAuth");
 const accountEmail=document.getElementById("accountEmail");
 const signOutButton=document.getElementById("signOutButton");
 
+async function readJsonResponse(response, label){
+  const raw=await response.text();
+  try{return raw?JSON.parse(raw):{};}
+  catch{
+    throw new Error(`${label}: الخادم رجّع استجابة غير صالحة بدل JSON (HTTP ${response.status}). راجع Vercel Runtime Logs.`);
+  }
+}
 function showAuthMessage(message,isError=false){
   authMessage.textContent=message||"";
   authMessage.classList.toggle("error",isError);
@@ -90,7 +97,7 @@ function leaveApp(){
 async function initializeAuth(){
   try{
     const configResponse=await fetch("/api/config",{cache:"no-store"});
-    const config=await configResponse.json();
+    const config=await readJsonResponse(configResponse,"إعدادات تسجيل الدخول");
     if(!configResponse.ok||!config.supabaseUrl||!config.supabaseAnonKey)throw new Error(config.error||"Supabase is not configured yet. Add SUPABASE_URL and SUPABASE_ANON_KEY in Vercel.");
     if(!window.supabase?.createClient)throw new Error("The authentication library could not load. Refresh the page and try again.");
     supabaseClient=window.supabase.createClient(config.supabaseUrl,config.supabaseAnonKey,{
@@ -435,7 +442,7 @@ form.addEventListener("submit",async e=>{
     const response=imageMode
       ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
       : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
-    const data=await response.json();
+    const data=await readJsonResponse(response,imageMode?"إنشاء الصور":"المحادثة");
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
     if(imageMode){
