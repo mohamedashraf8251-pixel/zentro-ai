@@ -12,6 +12,7 @@ const attachButton=document.getElementById("attachButton");
 const attachmentPreview=document.getElementById("attachmentPreview");
 const voiceButton=document.getElementById("voiceButton");
 const speakToggle=document.getElementById("speakToggle");
+const programmerToggle=document.getElementById("programmerToggle");
 const STORAGE_KEY="zentro-conversations";
 const MAX_FILE_SIZE=3*1024*1024;
 const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","application/pdf"];
@@ -24,6 +25,8 @@ let recognition=null;
 let voiceShouldSend=false;
 let speakReplies=false;
 let voiceModeActive=false;
+let programmerMode=false;
+let finalTranscript="";
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
@@ -146,7 +149,6 @@ function setupVoice(){
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SpeechRecognition){voiceButton.disabled=true;voiceButton.title="Voice input is not supported in this browser";return;}
   recognition=new SpeechRecognition();recognition.lang="ar-EG";recognition.interimResults=true;recognition.continuous=false;
-  let finalTranscript="";
   recognition.onstart=()=>{voiceButton.classList.add("recording");voiceButton.textContent="■";voiceButton.title="Stop voice conversation";};
   recognition.onresult=(event)=>{let interim="";for(let i=event.resultIndex;i<event.results.length;i++){const t=event.results[i][0].transcript;if(event.results[i].isFinal)finalTranscript+=t;else interim+=t;}input.value=(finalTranscript+" "+interim).trim();};
   recognition.onerror=(event)=>{if(event.error!=="no-speech"&&event.error!=="aborted"&&voiceModeActive){voiceButton.title="Microphone issue: "+event.error;}};
@@ -164,6 +166,17 @@ function setupVoice(){
     startListening();
   });
 }
+programmerToggle.addEventListener("click",()=>{
+  programmerMode=!programmerMode;
+  programmerToggle.classList.toggle("active",programmerMode);
+  programmerToggle.setAttribute("aria-pressed",String(programmerMode));
+  programmerToggle.title=programmerMode?"Turn off programmer mode":"Enable programmer mode";
+  programmerToggle.textContent=programmerMode?"</> Programmer ON":"</> Programmer";
+  let banner=document.getElementById("programmerBanner");
+  if(!banner){banner=document.createElement("div");banner.id="programmerBanner";banner.className="programmer-banner";document.getElementById("chatArea").prepend(banner);}
+  banner.hidden=!programmerMode;
+  banner.textContent=programmerMode?"PROGRAMMER MODE ACTIVE · Code, debugging, explanations and reviews":" ";
+});
 speakToggle.addEventListener("click",()=>{
   speakReplies=!speakReplies;speakToggle.classList.toggle("active",speakReplies);
   speakToggle.setAttribute("aria-pressed",String(speakReplies));speakToggle.textContent=speakReplies?"🔊":"🔈";
@@ -218,7 +231,7 @@ form.addEventListener("submit",async e=>{
   }
   const pending=addMessage("assistant","ZENTRO is thinking…","typing");
   try{
-    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend})});
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat"})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");pending.textContent=data.reply||"I couldn't generate a response. Please try again.";
