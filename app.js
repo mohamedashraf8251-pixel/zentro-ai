@@ -47,11 +47,43 @@ function loadAll(){
     }
   }catch{conversations=[];}
 }
+function renderAssistantContent(element,text){
+  element.replaceChildren();
+  const source=String(text||"");
+  const pattern=/\x60{3}([a-zA-Z0-9_+#.-]*)[ \t]*\n([\s\S]*?)\x60{3}/g;
+  let last=0,match;
+  while((match=pattern.exec(source))!==null){
+    if(match.index>last)element.append(document.createTextNode(source.slice(last,match.index)));
+    const wrap=document.createElement("div");wrap.className="code-card";
+    const header=document.createElement("div");header.className="code-card-header";
+    const lang=document.createElement("span");lang.className="code-language";lang.textContent=match[1]||"CODE";
+    const copy=document.createElement("button");copy.type="button";copy.className="code-copy";copy.textContent="نسخ";
+    const codeText=match[2].replace(/\n$/,"");
+    copy.addEventListener("click",async()=>{
+      try{
+        if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(codeText);
+        else{
+          const temp=document.createElement("textarea");temp.value=codeText;
+          temp.style.position="fixed";temp.style.opacity="0";document.body.append(temp);temp.select();
+          const ok=document.execCommand("copy");temp.remove();if(!ok)throw new Error("Copy failed");
+        }
+        copy.textContent="تم النسخ ✓";copy.classList.add("copied");
+        setTimeout(()=>{copy.textContent="نسخ";copy.classList.remove("copied");},1600);
+      }catch(error){copy.textContent="تعذر النسخ";setTimeout(()=>copy.textContent="نسخ",1600);}
+    });
+    const pre=document.createElement("pre");const code=document.createElement("code");code.textContent=codeText;
+    if(match[1])code.dataset.language=match[1];
+    pre.append(code);header.append(lang,copy);wrap.append(header,pre);element.append(wrap);
+    last=pattern.lastIndex;
+  }
+  if(last<source.length)element.append(document.createTextNode(source.slice(last)));
+}
+
 function addMessage(role,text,extraClass=""){
   welcome.hidden=true;
   const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");
   const avatar=document.createElement("div");avatar.className="avatar";avatar.textContent=role==="user"?"Y":"Z";
-  const bubble=document.createElement("div");bubble.className="bubble "+extraClass;bubble.dir="auto";bubble.textContent=text;
+  const bubble=document.createElement("div");bubble.className="bubble "+extraClass;bubble.dir="auto";if(role==="assistant")renderAssistantContent(bubble,text);else bubble.textContent=text;
   row.append(avatar,bubble);messages.appendChild(row);row.scrollIntoView({behavior:"smooth",block:"end"});return bubble;
 }
 function renderMessages(){
@@ -234,8 +266,8 @@ form.addEventListener("submit",async e=>{
     const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat"})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
-    pending.classList.remove("typing");pending.textContent=data.reply||"I couldn't generate a response. Please try again.";
-    speakText(pending.textContent);
+    pending.classList.remove("typing");renderAssistantContent(pending,data.reply||"I couldn't generate a response. Please try again.");
+    speakText(data.reply||"Please try again.");
     history.push({role:"assistant",content:pending.textContent});history=history.slice(-20);saveCurrent();
     if(attachmentToSend)clearAttachment();
   }catch(err){
