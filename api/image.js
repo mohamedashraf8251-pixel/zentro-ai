@@ -34,7 +34,10 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed." });
   }
 
-  const authenticatedUser = await requireSupabaseUser(req, res);\n  if (!authenticatedUser) return;\n\n  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const authenticatedUser = await requireSupabaseUser(req, res);
+  if (!authenticatedUser) return;
+
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
   const geminiKey = process.env.GEMINI_API_KEY;
 
@@ -85,7 +88,8 @@ module.exports = async function handler(req, res) {
     const refinedPrompt = (promptResult.candidates?.[0]?.content?.parts || [])
       .filter(part => typeof part.text === "string")
       .map(part => part.text.trim())
-      .join("\n")
+      .join("
+")
       .trim();
 
     if (!refinedPrompt || refinedPrompt.length > 4000) {
@@ -104,7 +108,8 @@ module.exports = async function handler(req, res) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        prompt: refinedPrompt + "\nFollow the described subject and composition exactly. Do not include anything not requested.",
+        prompt: refinedPrompt + "
+Follow the described subject and composition exactly. Do not include anything not requested.",
         steps: 4
       })
     });
