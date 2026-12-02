@@ -87,6 +87,15 @@ function appendWebSearchInfo(element,data){
   if(!sources.length&&!queries.length)return;
   const section=document.createElement("section");section.className="web-results";
   const heading=document.createElement("div");heading.className="web-results-heading";heading.textContent="🌐 مصادر من الويب";section.append(heading);
+  if(typeof data.searchEntryPoint==="string"&&data.searchEntryPoint){
+    const frame=document.createElement("iframe");
+    frame.className="google-search-suggestions";
+    frame.title="Google Search suggestions";
+    frame.setAttribute("sandbox","allow-scripts");
+    frame.referrerPolicy="no-referrer";
+    frame.srcdoc=data.searchEntryPoint;
+    section.append(frame);
+  }
   sources.forEach(source=>{
     if(!source||typeof source.url!=="string"||!/^https:\/\//i.test(source.url))return;
     const link=document.createElement("a");link.href=source.url;link.target="_blank";link.rel="noopener noreferrer";
