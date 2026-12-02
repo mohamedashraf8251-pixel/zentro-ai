@@ -7,11 +7,17 @@ const newChat=document.getElementById("newChat");
 const clearChat=document.getElementById("clearChat");
 const sidebar=document.getElementById("sidebar");
 const conversationList=document.getElementById("conversationList");
+const fileInput=document.getElementById("fileInput");
+const attachButton=document.getElementById("attachButton");
+const attachmentPreview=document.getElementById("attachmentPreview");
 const STORAGE_KEY="zentro-conversations";
+const MAX_FILE_SIZE=3*1024*1024;
+const ALLOWED_TYPES=["image/jpeg","image/png","image/webp","application/pdf"];
 let conversations=[];
 let currentId=null;
 let history=[];
 let busy=false;
+let currentAttachment=null;
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
@@ -52,7 +58,7 @@ function saveCurrent(){
     item={id:currentId,title:makeTitle(history.find(m=>m.role==="user")?.content),messages:[],updatedAt:Date.now()};
     conversations.unshift(item);
   }
-  item.messages=history.slice(-20);
+  item.messages=history.slice(-20).map(m=>({role:m.role,content:m.content}));
   item.title=makeTitle(history.find(m=>m.role==="user")?.content||item.title);
   item.updatedAt=Date.now();
   conversations.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -73,26 +79,58 @@ function renderConversationList(){
     row.append(open,remove);conversationList.append(row);
   });
 }
+function clearAttachment(){
+  currentAttachment=null;fileInput.value="";attachmentPreview.hidden=true;attachmentPreview.replaceChildren();
+}
+function renderAttachment(){
+  attachmentPreview.replaceChildren();attachmentPreview.hidden=!currentAttachment;
+  if(!currentAttachment)return;
+  const chip=document.createElement("div");chip.className="attachment-chip";
+  const icon=document.createElement("strong");icon.textContent=currentAttachment.mimeType==="application/pdf"?"PDF":"IMG";
+  const name=document.createElement("span");name.textContent=currentAttachment.name;
+  const remove=document.createElement("button");remove.type="button";remove.className="attachment-remove";remove.textContent="×";remove.title="Remove attachment";remove.setAttribute("aria-label","Remove attachment");
+  remove.addEventListener("click",clearAttachment);
+  chip.append(icon,name,remove);attachmentPreview.append(chip);
+}
 function openConversation(id){
   if(busy)return;
   const item=conversations.find(c=>c.id===id);if(!item)return;
-  currentId=id;history=item.messages.slice(-20);renderMessages();renderConversationList();sidebar.classList.remove("open");input.focus();
+  currentId=id;history=item.messages.slice(-20);clearAttachment();renderMessages();renderConversationList();sidebar.classList.remove("open");input.focus();
 }
 function startNewChat(){
   if(busy)return;
-  currentId=null;history=[];messages.replaceChildren();welcome.hidden=false;renderConversationList();input.focus();sidebar.classList.remove("open");
+  currentId=null;history=[];clearAttachment();messages.replaceChildren();welcome.hidden=false;renderConversationList();input.focus();sidebar.classList.remove("open");
 }
 function deleteConversation(id){
   if(busy)return;
   conversations=conversations.filter(c=>c.id!==id);
-  if(currentId===id){currentId=null;history=[];messages.replaceChildren();welcome.hidden=false;}
+  if(currentId===id){currentId=null;history=[];clearAttachment();messages.replaceChildren();welcome.hidden=false;}
   saveAll();renderConversationList();
 }
 function clearCurrentChat(){
   if(busy)return;
   if(currentId){deleteConversation(currentId);return;}
-  history=[];messages.replaceChildren();welcome.hidden=false;input.focus();
+  history=[];clearAttachment();messages.replaceChildren();welcome.hidden=false;input.focus();
 }
+function readFile(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");
+    reader.onerror=()=>reject(new Error("Couldn't read this file. Please try another one."));
+    reader.readAsDataURL(file);
+  });
+}
+attachButton.addEventListener("click",()=>{if(!busy)fileInput.click();});
+fileInput.addEventListener("change",async()=>{
+  const file=fileInput.files?.[0];if(!file)return;
+  if(!ALLOWED_TYPES.includes(file.type)){alert("Supported files: JPG, PNG, WEBP, and PDF.");fileInput.value="";return;}
+  if(file.size>MAX_FILE_SIZE){alert("File is too large. Maximum size is 3 MB.");fileInput.value="";return;}
+  try{
+    const data=await readFile(file);
+    currentAttachment={name:file.name,mimeType:file.type,data};
+    renderAttachment();
+  }catch(error){alert(error.message);fileInput.value="";}
+});
 newChat.addEventListener("click",startNewChat);
 clearChat.addEventListener("click",clearCurrentChat);
 document.querySelectorAll(".suggestion").forEach(b=>b.addEventListener("click",()=>{input.value=b.dataset.prompt;input.focus();}));
@@ -102,12 +140,19 @@ document.addEventListener("click",e=>{if(window.innerWidth<=720&&sidebar.classLi
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
 form.addEventListener("submit",async e=>{
-  e.preventDefault();const message=input.value.trim();if(!message||busy)return;
-  busy=true;sendButton.disabled=true;input.value="";input.style.height="auto";
+  e.preventDefault();
+  const message=input.value.trim()||(currentAttachment?"Please analyze the attached file and explain its contents.":"");
+  if(!message||busy)return;
+  busy=true;sendButton.disabled=true;attachButton.disabled=true;input.value="";input.style.height="auto";
   history.push({role:"user",content:message});addMessage("user",message);
+  if(currentAttachment){
+    const note=addMessage("user","Attached: "+currentAttachment.name,"");
+    note.classList.add("message-attachment");
+    const fileLabel=document.createElement("span");fileLabel.textContent=currentAttachment.mimeType==="application/pdf"?"PDF document":"Image";note.append(fileLabel);
+  }
   const pending=addMessage("assistant","ZENTRO is thinking…","typing");
   try{
-    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20)})});
+    const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:currentAttachment})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");pending.textContent=data.reply||"I couldn't generate a response. Please try again.";
@@ -116,6 +161,6 @@ form.addEventListener("submit",async e=>{
     pending.classList.add("error");pending.textContent=err.message||"Connection error. Please try again.";
     history.pop();
     if(history.length)saveCurrent();
-  }finally{busy=false;sendButton.disabled=false;input.focus();}
+  }finally{busy=false;sendButton.disabled=false;attachButton.disabled=false;input.focus();}
 });
 loadAll();renderConversationList();
