@@ -295,7 +295,7 @@ form.addEventListener("submit",async e=>{
     pending.classList.remove("typing");renderAssistantContent(pending,data.reply||"I couldn't generate a response. Please try again.");
     if(webSearchMode)appendWebSearchInfo(pending,data);
     speakText(data.reply||"Please try again.");
-    history.push({role:"assistant",content:pending.textContent});history=history.slice(-20);saveCurrent();
+    history.push({role:"assistant",content:data.reply || "Response unavailable."});history=history.slice(-20);saveCurrent();
     if(attachmentToSend)clearAttachment();
   }catch(err){
     pending.classList.add("error");pending.textContent=err.message||"Connection error. Please try again.";
