@@ -8,10 +8,11 @@ module.exports = async function handler(req, res) {
 
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+  const geminiKey = process.env.GEMINI_API_KEY;
 
-  if (!accountId || !apiToken) {
+  if (!accountId || !apiToken || !geminiKey) {
     return res.status(503).json({
-      error: "Image generation is not configured yet. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Vercel, then redeploy."
+      error: "Image generation needs CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN, and GEMINI_API_KEY in Vercel. Add any missing variables, then redeploy."
     });
   }
 
@@ -22,6 +23,45 @@ module.exports = async function handler(req, res) {
     }
     if (prompt.length > 2048) {
       return res.status(400).json({ error: "Image description is too long. Keep it under 2048 characters." });
+    }
+
+    // Convert the user's request into a precise visual prompt without changing its intent.
+    const promptResponse = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+      {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": geminiKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: "You are an exact image-prompt translator. Convert the user's request into one concise, detailed English prompt for an image model. Preserve the user's exact subject, requested number of objects or people, actions, setting, composition, camera angle, colors, style, and any requested visible text. Do not invent, add, remove, replace, or reinterpret subjects or details. Do not add decorative elements, extra people, logos, captions, or background objects unless explicitly requested. Translate any requested text faithfully and put the exact text in quotation marks. If the request is already in English, clarify it without changing its meaning. Output only the final image prompt, with no explanation."
+            }]
+          },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.1, maxOutputTokens: 500 }
+        })
+      }
+    );
+
+    const promptResult = await promptResponse.json().catch(() => ({}));
+    if (!promptResponse.ok) {
+      console.error("Gemini image-prompt error", promptResponse.status, promptResult.error?.message || "Unknown error");
+      return res.status(502).json({
+        error: "ZENTRO couldn't understand and prepare the image description. Check the Gemini API key and usage limits, then try again."
+      });
+    }
+
+    const refinedPrompt = (promptResult.candidates?.[0]?.content?.parts || [])
+      .filter(part => typeof part.text === "string")
+      .map(part => part.text.trim())
+      .join("\n")
+      .trim();
+
+    if (!refinedPrompt || refinedPrompt.length > 4000) {
+      return res.status(502).json({ error: "ZENTRO couldn't prepare a clear image description. Please make your request more specific." });
     }
 
     const endpoint =
@@ -35,7 +75,10 @@ module.exports = async function handler(req, res) {
         "Authorization": "Bearer " + apiToken,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ prompt, steps: 4 })
+      body: JSON.stringify({
+        prompt: refinedPrompt + "\nFollow the described subject and composition exactly. Do not include anything not requested.",
+        steps: 4
+      })
     });
 
     const result = await upstream.json().catch(() => ({}));
