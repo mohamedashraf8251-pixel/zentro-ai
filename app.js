@@ -77,10 +77,10 @@ async function getAuthHeaders(){
   currentSession=data.session;
   return {"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token};
 }
-function showAuthScreen(){authScreen.hidden=false;authMode="signin";renderAuthMode();authEmail.focus();}
+function showAuthScreen(mode="signin"){authScreen.hidden=false;authMode=mode;renderAuthMode();authEmail.focus();}
 function isLoggedIn(){return !!currentUser;}
 function requireLogin(feature){if(isLoggedIn())return true;showAuthScreen();showAuthMessage("سجّل الدخول لاستخدام "+feature+".");return false;}
-function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";if(sidebarAuthButton)sidebarAuthButton.hidden=!!currentUser;}
+function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";if(sidebarAuthButton){sidebarAuthButton.hidden=false;sidebarAuthButton.textContent=currentUser?"♙ Account":"♙ Sign in / Create account";}}
 async function enterApp(session){
   if(!session?.user)return;
   currentSession=session;currentUser=session.user;
@@ -119,7 +119,7 @@ async function initializeAuth(){
   }
 }
 authSwitch.addEventListener("click",()=>{authMode=authMode==="signin"?"signup":"signin";renderAuthMode();});
-sidebarAuthButton?.addEventListener("click",()=>{showAuthScreen();});
+sidebarAuthButton?.addEventListener("click",(event)=>{event.preventDefault();event.stopPropagation();showAuthScreen("signup");});
 authForm.addEventListener("submit",async event=>{
   event.preventDefault();
   if(!supabaseClient)return;
