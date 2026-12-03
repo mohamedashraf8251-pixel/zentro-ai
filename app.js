@@ -49,6 +49,7 @@ const authMessage=document.getElementById("authMessage");
 const googleAuth=document.getElementById("googleAuth");
 const accountEmail=document.getElementById("accountEmail");
 const signOutButton=document.getElementById("signOutButton");
+const sidebarAuthButton=document.getElementById("sidebarAuthButton");
 
 async function readJsonResponse(response, label){
   const raw=await response.text();
@@ -79,7 +80,7 @@ async function getAuthHeaders(){
 function showAuthScreen(){authScreen.hidden=false;authMode="signin";renderAuthMode();authEmail.focus();}
 function isLoggedIn(){return !!currentUser;}
 function requireLogin(feature){if(isLoggedIn())return true;showAuthScreen();showAuthMessage("سجّل الدخول لاستخدام "+feature+".");return false;}
-function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";}
+function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";if(sidebarAuthButton)sidebarAuthButton.hidden=!!currentUser;}
 async function enterApp(session){
   if(!session?.user)return;
   currentSession=session;currentUser=session.user;
@@ -118,6 +119,7 @@ async function initializeAuth(){
   }
 }
 authSwitch.addEventListener("click",()=>{authMode=authMode==="signin"?"signup":"signin";renderAuthMode();});
+sidebarAuthButton?.addEventListener("click",()=>{showAuthScreen();});
 authForm.addEventListener("submit",async event=>{
   event.preventDefault();
   if(!supabaseClient)return;
