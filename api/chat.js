@@ -132,7 +132,8 @@ module.exports = async function handler(req, res) {
       const searchResponse = await fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Authorization": "Bearer " + tavilyKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ query: latestUserText.slice(0, 400), topic: "general", search_depth: "basic", max_results: 5, include_answer: false })
+        body: JSON.stringify({ query: latestUserText.slice(0, 400), topic: "general", search_depth: "basic", max_results: 5, include_answer: false }),
+        signal: AbortSignal.timeout(8000)
       });
       const searchData = await searchResponse.json().catch(() => ({}));
       if (!searchResponse.ok) {
@@ -193,7 +194,7 @@ PROGRAMMER MODE: Act as a careful, senior software development assistant. Help t
         contents,
         generationConfig: { maxOutputTokens: mode === "programmer" ? 3072 : 1800, temperature: body.webSearch === true ? 0.7 : 0.6 }
       }),
-      signal: AbortSignal.timeout(90000)
+      signal: AbortSignal.timeout(55000)
     });
 
     const result = await upstream.json();
@@ -212,24 +213,7 @@ PROGRAMMER MODE: Act as a careful, senior software development assistant. Help t
       console.error("Gemini returned no text", result.promptFeedback?.blockReason || "No candidate text");
       return res.status(502).json({ error: "The AI returned an empty response. Please try again." });
     }
-    let title = "";
-    if (body.generateTitle === true && body.mode !== "programmer" && typeof body.messages[0]?.content === "string") {
-      try {
-        const titleResponse = await fetch(endpoint, {
-          method: "POST",
-          headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: "Create a short, descriptive title for this conversation based on its actual topic, not by copying the user's sentence or first message. Identify the subject or task. Use the same language as the user, preferably 2 to 5 words, no quotes, no punctuation. Examples: 'تطوير موقع ZENTRO' or 'ترشيحات راب حزينة'. Return only the title." }] },
-            contents: [{ role: "user", parts: [{ text: body.messages.slice(0,4).map(message => (message.role === "user" ? "User: " : "Assistant: ") + String(message.content || "").slice(0,500)).join("\\n") }] }],
-            generationConfig: { maxOutputTokens: 40, temperature: 0.3 }
-          })
-        });
-        const titleData = await titleResponse.json();
-        title = (titleData.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join(" ").trim().replace(/^["'“”]+|["'“”]+$/g, "").slice(0,60);
-      } catch (titleError) {
-        console.warn("Conversation title generation failed");
-      }
-    }
+    const title = "";
     return res.status(200).json({
       reply,
       title,
