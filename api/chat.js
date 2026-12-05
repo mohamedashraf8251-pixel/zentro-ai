@@ -184,26 +184,57 @@ Use these results for current facts, cite relevant claims using [1], [2], etc., 
       : "";
     const model = "gemini-3.8-flash";
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: (mode === "programmer" ? SYSTEM_PROMPT + `
+    const geminiRequestBody = {
+      systemInstruction: { parts: [{ text: (mode === "programmer" ? SYSTEM_PROMPT + `
 
 PROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation.` : SYSTEM_PROMPT) + userProfileContext + crossChatContext + webContext }] },
-        contents,
-        generationConfig: { maxOutputTokens: mode === "programmer" ? 3072 : 1800, temperature: body.webSearch === true ? 0.5 : 0.3 }
-      }),
-      signal: AbortSignal.timeout(55000)
-    });
+      contents,
+      generationConfig: { maxOutputTokens: mode === "programmer" ? 3072 : 1800, temperature: body.webSearch === true ? 0.5 : 0.3 }
+    };
 
-    const result = await upstream.json();
-    if (!upstream.ok) {
-      console.error("Gemini API error", upstream.status, result.error?.status || result.error?.message || "Unknown error");
-      return res.status(502).json({ error: "The AI service couldn't complete the request. Please check the Gemini API key, model access, and usage limits." });
+    let upstream;
+    let result;
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        upstream = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "x-goog-api-key": process.env.GEMINI_API_KEY,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(geminiRequestBody),
+          signal: AbortSignal.timeout(16000)
+        });
+        result = await upstream.json().catch(() => ({}));
+
+        if (upstream.ok || upstream.status !== 503 || attempt === maxAttempts) {
+          break;
+        }
+
+        console.warn("Gemini temporarily unavailable; retrying", {
+          status: upstream.status,
+          attempt,
+          nextAttempt: attempt + 1
+        });
+      } catch (requestError) {
+        if (attempt === maxAttempts) throw requestError;
+        console.warn("Gemini request failed; retrying", {
+          attempt,
+          nextAttempt: attempt + 1,
+          message: requestError.message
+        });
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 700 * (2 ** (attempt - 1))));
+    }
+    if (!upstream || !upstream.ok) {
+      const status = upstream?.status || 502;
+      console.error("Gemini API error", status, result?.error?.status || result?.error?.message || "Unknown error");
+      const message = status === 503
+        ? "Gemini is temporarily overloaded. ZENTRO tried again automatically, but the service is still unavailable. Please wait a moment and retry."
+        : "The AI service couldn't complete the request. Please check the Gemini API key, model access, and usage limits.";
+      return res.status(502).json({ error: message });
     }
 
     const reply = (result.candidates?.[0]?.content?.parts || [])
