@@ -80,7 +80,7 @@ async function getAuthHeaders(){
 function showAuthScreen(mode="signin"){authScreen.hidden=false;authMode=mode;renderAuthMode();authEmail.focus();}
 function isLoggedIn(){return !!currentUser;}
 function requireLogin(feature){if(isLoggedIn())return true;showAuthScreen();showAuthMessage("سجّل الدخول لاستخدام "+feature+".");return false;}
-function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent=currentUser?"↪":"Sign in";signOutButton.title=currentUser?"Sign out":"Sign in";if(sidebarAuthButton){sidebarAuthButton.hidden=false;sidebarAuthButton.textContent=currentUser?"♙ Account":"♙ Sign in / Create account";}}
+function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent="↪";signOutButton.title=currentUser?"Sign out":"Open sign in";if(sidebarAuthButton){sidebarAuthButton.hidden=false;sidebarAuthButton.textContent=currentUser?"♙ Account":"♙ Sign in / Create account";}}
 async function enterApp(session){
   if(!session?.user)return;
   currentSession=session;currentUser=session.user;
