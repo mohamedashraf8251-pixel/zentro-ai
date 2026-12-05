@@ -90,21 +90,32 @@ function getAccountDisplayName(user){
 function preferredNameStorageKey(){
   return "zentro-preferred-name:"+(currentUser?.id||"guest");
 }
+function isLikelyPreferredName(value){
+  const name=String(value||"").trim();
+  if(!name||name.length>40||/\s/.test(name))return false;
+  const commonWords=new Set(["عايز","عاوزه","عاوز","محتاج","محتاجه","بحب","بكره","عندي","عندك","اسمي","اسمه","انا","أريد","اريد","ممكن","عاوزة","please","want","need","love","like","the"]);
+  return !commonWords.has(name.toLowerCase());
+}
 function getPreferredName(){
-  try{return localStorage.getItem(preferredNameStorageKey())||"";}catch{return "";}
+  try{
+    const saved=localStorage.getItem(preferredNameStorageKey())||"";
+    if(saved&&!isLikelyPreferredName(saved)){localStorage.removeItem(preferredNameStorageKey());return "";}
+    return saved;
+  }catch{return "";}
 }
 function rememberPreferredName(message){
   const text=String(message||"").trim();
   const patterns=[
-    /(?:انا|أنا)\s+(?:اسمي\s+)?([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
+    /(?:انا|أنا)\s+اسمي\s+([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
     /(?:اسمي|ناديني|ينفع\s+تناديني)\s+([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
+    /(?:انا|أنا)\s+([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
     /(?:my name is|call me)\s+([a-z][a-z' -]{1,24})/i
   ];
   for(const pattern of patterns){
     const match=text.match(pattern);
     if(match?.[1]){
       const name=match[1].trim().replace(/[،,.!?؟]+$/g,"").slice(0,40);
-      if(name){
+      if(isLikelyPreferredName(name)){
         try{localStorage.setItem(preferredNameStorageKey(),name);}catch{}
         return name;
       }
