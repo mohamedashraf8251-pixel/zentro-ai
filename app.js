@@ -87,6 +87,31 @@ function getAccountDisplayName(user){
   const email=String(user?.email||"");
   return email.includes("@")?email.split("@")[0]:"Guest mode";
 }
+function preferredNameStorageKey(){
+  return "zentro-preferred-name:"+(currentUser?.id||"guest");
+}
+function getPreferredName(){
+  try{return localStorage.getItem(preferredNameStorageKey())||"";}catch{return "";}
+}
+function rememberPreferredName(message){
+  const text=String(message||"").trim();
+  const patterns=[
+    /(?:انا|أنا)\s+(?:اسمي\s+)?([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
+    /(?:اسمي|ناديني|ينفع\s+تناديني)\s+([\p{L}][\p{L}\p{M}'’-]{1,24})/iu,
+    /(?:my name is|call me)\s+([a-z][a-z' -]{1,24})/i
+  ];
+  for(const pattern of patterns){
+    const match=text.match(pattern);
+    if(match?.[1]){
+      const name=match[1].trim().replace(/[،,.!?؟]+$/g,"").slice(0,40);
+      if(name){
+        try{localStorage.setItem(preferredNameStorageKey(),name);}catch{}
+        return name;
+      }
+    }
+  }
+  return getPreferredName();
+}
 function showAccountPhotoAfterConsent(){
   const metadata=currentUser?.user_metadata||{};
   const photoUrl=metadata.avatar_url||metadata.picture;
@@ -196,7 +221,13 @@ signOutButton.addEventListener("click",async()=>{
 });
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>42 ? clean.slice(0,42)+"…" : clean || "New chat";}
+function makeTitle(text){
+  let clean=String(text||"").replace(/\s+/g," ").trim();
+  clean=clean.replace(/^(يا\s+)?(ممكن|عايز|عاوزه|عاوز|لو سمحت|من فضلك|اشرحلي|قولي|اعمل|ساعدني|can you|please|help me|tell me)\s+/i,"");
+  const words=clean.split(" ").filter(Boolean).slice(0,6);
+  clean=words.join(" ").replace(/[؟?!.,،]+$/,"");
+  return clean.length>38?clean.slice(0,38).trim()+"…":clean||"محادثة جديدة";
+}
 function getRelatedConversationContext(currentText){
   const words=String(currentText||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
   const stop=new Set(["اللي","على","من","في","عن","مع","ده","دي","هو","هي","انا","انت","عايز","عاوزه","ممكن","please","what","when","where","this","that","with","from","have","your","about"]);
@@ -302,11 +333,11 @@ function saveCurrent(){
   let item=conversations.find(c=>c.id===currentId);
   if(!item){
     currentId=makeId();
-    item={id:currentId,title:makeTitle(history.find(m=>m.role==="user")?.content),messages:[],updatedAt:Date.now()};
+    item={id:currentId,title:"جاري تحديد الموضوع…",titleGenerated:false,messages:[],updatedAt:Date.now()};
     conversations.unshift(item);
   }
   item.messages=history.slice(-20).map(m=>({role:m.role,content:m.content}));
-  if(!item.titleGenerated)item.title=makeTitle(history.find(m=>m.role==="user")?.content||item.title);
+  if(!item.titleGenerated&&!item.title)item.title="محادثة جديدة";
   item.updatedAt=Date.now();
   conversations.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   conversations=conversations.slice(0,50);
@@ -491,7 +522,7 @@ form.addEventListener("submit",async e=>{
   try{
     const response=imageMode
       ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
-      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({profileName:currentUser?getAccountDisplayName(currentUser):"",messages:history.slice(-20),relatedContext:getRelatedConversationContext(message),generateTitle:history.filter(m=>m.role==="user").length===1,attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
+      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({profileName:currentUser?getAccountDisplayName(currentUser):"",preferredName:rememberPreferredName(message),messages:history.slice(-20),relatedContext:getRelatedConversationContext(message),generateTitle:history.filter(m=>m.role==="user").length===1,attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await readJsonResponse(response,imageMode?"إنشاء الصور":"المحادثة");
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
@@ -508,6 +539,9 @@ form.addEventListener("submit",async e=>{
       if(data.title&&typeof data.title==="string"){
         const active=conversations.find(item=>item.id===currentId);
         if(active){active.title=data.title.slice(0,60);active.titleGenerated=true;saveAll();renderConversationList();}
+      }else{
+        const active=conversations.find(item=>item.id===currentId);
+        if(active&&!active.titleGenerated){active.title=makeTitle(history.find(m=>m.role==="user")?.content);saveAll();renderConversationList();}
       }
       if(webSearchMode)appendWebSearchInfo(pending,data);
       speakText(data.reply||"Please try again.");
