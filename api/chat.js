@@ -167,12 +167,13 @@ Extract: ${source.content}`).join("\n\n") +
 Use these results for current facts, cite relevant claims using [1], [2], etc., and never invent sources. If results do not answer the question, say so.`;
     }
 
-    const accountName = typeof body.profileName === "string" ? body.profileName.trim().slice(0,100) : "";
+    // Only an explicitly saved preferred name may be used as the user's name.
+    // Account display names and email prefixes are not reliable name preferences.
     const preferredName = typeof body.preferredName === "string" ? body.preferredName.trim().slice(0,40) : "";
-    const profileName = preferredName || accountName;
-    const userProfileContext = profileName
-      ? "\\n\\nUSER NAME PREFERENCE (provided by the app): The user wants to be addressed as \"" + profileName.replace(/[\\r\\n]/g, " ") + "\". Always use this preferred name when addressing them, including in every new conversation. This preference takes priority over the legal/display name on their Google/email account. If asked their name, answer with this preferred name. Do not claim they never told you their name."
-      : "";
+    const validPreferredName = preferredName && !/[\\r\\n]/.test(preferredName) ? preferredName : "";
+    const userProfileContext = validPreferredName
+      ? "\\n\\nUSER-CHOSEN PREFERRED NAME (explicitly saved by the app): Address the user as \"" + validPreferredName.replace(/[\"\\\\]/g, "") + "\". This is the only confirmed preferred name. Do not infer or invent any other name or personal details."
+      : "\\n\\nNO CONFIRMED PREFERRED NAME: The app has not supplied a user-chosen preferred name. If asked for the user's name, say you do not know their preferred name yet. Never guess from an account display name, email address, or a stray word.";
     const relatedContext = Array.isArray(body.relatedContext) ? body.relatedContext.slice(0,3).map((chat) => {
       if (!chat || typeof chat.title !== "string" || !Array.isArray(chat.messages)) return "";
       const messages = chat.messages.slice(-6).filter((message) => message && ["user","assistant"].includes(message.role) && typeof message.content === "string")
