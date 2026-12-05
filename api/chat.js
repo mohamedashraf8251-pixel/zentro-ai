@@ -125,6 +125,10 @@ Extract: ${source.content}`).join("\n\n") +
 Use these results for current facts, cite relevant claims using [1], [2], etc., and never invent sources. If results do not answer the question, say so.`;
     }
 
+    const profileName = typeof body.profileName === "string" ? body.profileName.trim().slice(0,100) : "";
+    const userProfileContext = profileName
+      ? "\\n\\nSIGNED-IN USER PROFILE (provided by the app): The user's account display name is \"" + profileName.replace(/[\\r\\n]/g, " ") + "\". If the user asks their name or who they are, answer using this name. Do not claim they never told you their name. Do not infer any other personal details."
+      : "";
     const model = "gemini-3.5-flash-lite";
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const upstream = await fetch(endpoint, {
@@ -136,7 +140,7 @@ Use these results for current facts, cite relevant claims using [1], [2], etc., 
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: (mode === "programmer" ? SYSTEM_PROMPT + `
 
-PROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation.` : SYSTEM_PROMPT) + webContext }] },
+PROGRAMMER MODE: Act as a careful, senior software development assistant. Help the user understand requirements, design solutions, write, debug, refactor, review, and test code. Before changing an existing project, inspect the supplied files and preserve existing behavior unless asked otherwise. Provide complete, runnable code when requested, name the exact file to change, and explain where code belongs. For debugging, identify the likely cause, explain it briefly, and provide a concrete corrected version. Ask one focused question only when an essential requirement is missing. Prefer secure defaults, input validation, parameterized database queries, safe authentication and authorization, secret management through environment variables, and clear error handling. Explain tradeoffs and mention when code has not been executed or tested. Do not invent test results. Do not assist with malware, credential theft, bypassing access controls, exploitation of real targets, or harmful cyber activity; redirect to defensive, authorized learning and remediation.` : SYSTEM_PROMPT) + userProfileContext + webContext }] },
         contents,
         generationConfig: { maxOutputTokens: mode === "programmer" ? 4096 : 1200, temperature: body.webSearch === true ? 1.0 : 0.7 }
       })
