@@ -478,7 +478,7 @@ form.addEventListener("submit",async e=>{
   try{
     const response=imageMode
       ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
-      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
+      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({profileName:currentUser?getAccountDisplayName(currentUser):"",messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await readJsonResponse(response,imageMode?"إنشاء الصور":"المحادثة");
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
