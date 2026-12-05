@@ -80,7 +80,42 @@ async function getAuthHeaders(){
 function showAuthScreen(mode="signin"){authScreen.hidden=false;authMode=mode;renderAuthMode();authEmail.focus();}
 function isLoggedIn(){return !!currentUser;}
 function requireLogin(feature){if(isLoggedIn())return true;showAuthScreen();showAuthMessage("سجّل الدخول لاستخدام "+feature+".");return false;}
-function updateAccountControl(){accountEmail.textContent=currentUser?.email||"Guest mode";signOutButton.textContent="↪";signOutButton.title=currentUser?"Sign out":"Open sign in";if(sidebarAuthButton){sidebarAuthButton.hidden=false;sidebarAuthButton.textContent=currentUser?"♙ Account":"♙ Sign in / Create account";}}
+function getAccountDisplayName(user){
+  const metadata=user?.user_metadata||{};
+  const name=metadata.full_name||metadata.name||metadata.display_name;
+  if(typeof name==="string"&&name.trim())return name.trim();
+  const email=String(user?.email||"");
+  return email.includes("@")?email.split("@")[0]:"Guest mode";
+}
+function showAccountPhotoAfterConsent(){
+  const metadata=currentUser?.user_metadata||{};
+  const photoUrl=metadata.avatar_url||metadata.picture;
+  const avatarId="zentroAccountAvatar";
+  const existing=document.getElementById(avatarId);
+  if(!photoUrl||!/^https:\/\//i.test(photoUrl)){existing?.remove();return;}
+  let allowed=false;
+  try{allowed=sessionStorage.getItem("zentro-photo-consent:"+currentUser.id)==="yes";}catch{}
+  if(!allowed){
+    allowed=window.confirm("هل تسمح لـ ZENTRO AI باستخدام صورة حسابك وعرضها بجوار اسمك؟ لن نعرض الصورة إلا بعد موافقتك.");
+    if(!allowed){existing?.remove();return;}
+    try{sessionStorage.setItem("zentro-photo-consent:"+currentUser.id,"yes");}catch{}
+  }
+  let avatar=document.getElementById(avatarId);
+  if(!avatar){
+    avatar=document.createElement("img");
+    avatar.id=avatarId;avatar.alt="صورة الحساب";avatar.width=28;avatar.height=28;
+    avatar.style.cssText="width:28px;height:28px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-inline-end:8px";
+    accountEmail.before(avatar);
+  }
+  avatar.src=photoUrl;
+}
+function updateAccountControl(){
+  accountEmail.textContent=currentUser?getAccountDisplayName(currentUser):"Guest mode";
+  signOutButton.textContent="↪";signOutButton.title=currentUser?"Sign out":"Open sign in";
+  if(sidebarAuthButton){sidebarAuthButton.hidden=false;sidebarAuthButton.textContent=currentUser?"♙ Account":"♙ Sign in / Create account";}
+  if(currentUser)showAccountPhotoAfterConsent();
+  else document.getElementById("zentroAccountAvatar")?.remove();
+}
 async function enterApp(session){
   if(!session?.user)return;
   currentSession=session;currentUser=session.user;
