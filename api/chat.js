@@ -125,9 +125,11 @@ Extract: ${source.content}`).join("\n\n") +
 Use these results for current facts, cite relevant claims using [1], [2], etc., and never invent sources. If results do not answer the question, say so.`;
     }
 
-    const profileName = typeof body.profileName === "string" ? body.profileName.trim().slice(0,100) : "";
+    const accountName = typeof body.profileName === "string" ? body.profileName.trim().slice(0,100) : "";
+    const preferredName = typeof body.preferredName === "string" ? body.preferredName.trim().slice(0,40) : "";
+    const profileName = preferredName || accountName;
     const userProfileContext = profileName
-      ? "\\n\\nSIGNED-IN USER PROFILE (provided by the app): The user's account display name is \"" + profileName.replace(/[\\r\\n]/g, " ") + "\". If the user asks their name or who they are, answer using this name. Do not claim they never told you their name. Do not infer any other personal details."
+      ? "\\n\\nUSER NAME PREFERENCE (provided by the app): The user wants to be addressed as \"" + profileName.replace(/[\\r\\n]/g, " ") + "\". Always use this preferred name when addressing them, including in every new conversation. This preference takes priority over the legal/display name on their Google/email account. If asked their name, answer with this preferred name. Do not claim they never told you their name."
       : "";
     const relatedContext = Array.isArray(body.relatedContext) ? body.relatedContext.slice(0,3).map((chat) => {
       if (!chat || typeof chat.title !== "string" || !Array.isArray(chat.messages)) return "";
@@ -178,8 +180,8 @@ PROGRAMMER MODE: Act as a careful, senior software development assistant. Help t
           method: "POST",
           headers: { "x-goog-api-key": process.env.GEMINI_API_KEY, "Content-Type": "application/json" },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: "Create a concise conversation title in the same language as the user's message. Return only the title, 2 to 6 words, no quotes, no punctuation at the end. Do not answer the question." }] },
-            contents: [{ role: "user", parts: [{ text: body.messages[0].content.slice(0,1000) }] }],
+            systemInstruction: { parts: [{ text: "Create a short, descriptive title for this conversation based on its actual topic, not by copying the user's sentence or first message. Identify the subject or task. Use the same language as the user, preferably 2 to 5 words, no quotes, no punctuation. Examples: 'تطوير موقع ZENTRO' or 'ترشيحات راب حزينة'. Return only the title." }] },
+            contents: [{ role: "user", parts: [{ text: body.messages.slice(0,4).map(message => (message.role === "user" ? "User: " : "Assistant: ") + String(message.content || "").slice(0,500)).join("\\n") }] }],
             generationConfig: { maxOutputTokens: 40, temperature: 0.3 }
           })
         });
