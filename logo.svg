@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="ZENTRO AI logo">
+<defs>
+ <linearGradient id="z" x1="14" y1="12" x2="79" y2="82" gradientUnits="userSpaceOnUse"><stop stop-color="#d7a6ff"/><stop offset=".48" stop-color="#963cff"/><stop offset="1" stop-color="#5520c9"/></linearGradient>
+ <linearGradient id="orbit" x1="14" y1="74" x2="82" y2="40" gradientUnits="userSpaceOnUse"><stop stop-color="#a43cff"/><stop offset=".65" stop-color="#eee8ff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+</defs>
+<path d="M23 20h56L42 58h31L59 76H17l37-38H14z" fill="url(#z)"/>
+<path d="M18 72c18-19 43-28 66-30-7 15-22 28-43 34" fill="none" stroke="url(#orbit)" stroke-width="5.5" stroke-linecap="round"/>
+<path d="M20 19h55" stroke="#fff" stroke-opacity=".3" stroke-width="2" stroke-linecap="round"/>
+</svg>
