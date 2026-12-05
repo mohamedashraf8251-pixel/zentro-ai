@@ -196,7 +196,20 @@ signOutButton.addEventListener("click",async()=>{
 });
 
 function makeId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
-function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>30 ? clean.slice(0,30)+"…" : clean || "New chat";}
+function makeTitle(text){const clean=String(text||"").replace(/\s+/g," ").trim();return clean.length>42 ? clean.slice(0,42)+"…" : clean || "New chat";}
+function getRelatedConversationContext(currentText){
+  const words=String(currentText||"").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
+  const stop=new Set(["اللي","على","من","في","عن","مع","ده","دي","هو","هي","انا","انت","عايز","عاوزه","ممكن","please","what","when","where","this","that","with","from","have","your","about"]);
+  const terms=[...new Set(words.filter(word=>!stop.has(word)))];
+  if(!terms.length)return [];
+  return conversations.filter(item=>item.id!==currentId&&Array.isArray(item.messages)&&item.messages.length)
+    .map(item=>{
+      const sample=[item.title,...item.messages.slice(-8).map(message=>message.content)].join(" ").toLowerCase();
+      const score=terms.reduce((total,term)=>total+(sample.includes(term)?1:0),0);
+      return {item,score};
+    }).filter(entry=>entry.score>0).sort((x,y)=>y.score-x.score||(y.item.updatedAt||0)-(x.item.updatedAt||0)).slice(0,3)
+    .map(({item})=>({title:String(item.title||"محادثة سابقة").slice(0,100),messages:item.messages.slice(-6).map(message=>({role:message.role,content:String(message.content||"").slice(0,1200)}))}));
+}
 function saveAll(){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(conversations.slice(0,50).map(c=>({...c,messages:c.messages.slice(-20)}))));}
   catch(error){console.warn("Could not save conversations",error);}
@@ -293,7 +306,7 @@ function saveCurrent(){
     conversations.unshift(item);
   }
   item.messages=history.slice(-20).map(m=>({role:m.role,content:m.content}));
-  item.title=makeTitle(history.find(m=>m.role==="user")?.content||item.title);
+  if(!item.titleGenerated)item.title=makeTitle(history.find(m=>m.role==="user")?.content||item.title);
   item.updatedAt=Date.now();
   conversations.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   conversations=conversations.slice(0,50);
@@ -478,7 +491,7 @@ form.addEventListener("submit",async e=>{
   try{
     const response=imageMode
       ? await fetch("/api/image",{method:"POST",headers:await getAuthHeaders(),body:JSON.stringify({prompt:message})})
-      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({profileName:currentUser?getAccountDisplayName(currentUser):"",messages:history.slice(-20),attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
+      : await fetch("/api/chat",{method:"POST",headers:currentUser?await getAuthHeaders():{"Content-Type":"application/json"},body:JSON.stringify({profileName:currentUser?getAccountDisplayName(currentUser):"",messages:history.slice(-20),relatedContext:getRelatedConversationContext(message),generateTitle:history.filter(m=>m.role==="user").length===1,attachment:attachmentToSend,mode:programmerMode?"programmer":"chat",webSearch:webSearchMode})});
     const data=await readJsonResponse(response,imageMode?"إنشاء الصور":"المحادثة");
     if(!response.ok)throw new Error(data.error||"Something went wrong. Please try again.");
     pending.classList.remove("typing");
@@ -492,6 +505,10 @@ form.addEventListener("submit",async e=>{
       history.push({role:"assistant",content:savedText});history=history.slice(-20);saveCurrent();
     }else{
       renderAssistantContent(pending,data.reply||"I couldn't generate a response. Please try again.");
+      if(data.title&&typeof data.title==="string"){
+        const active=conversations.find(item=>item.id===currentId);
+        if(active){active.title=data.title.slice(0,60);active.titleGenerated=true;saveAll();renderConversationList();}
+      }
       if(webSearchMode)appendWebSearchInfo(pending,data);
       speakText(data.reply||"Please try again.");
       history.push({role:"assistant",content:data.reply || "Response unavailable."});history=history.slice(-20);saveCurrent();
