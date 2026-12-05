@@ -182,3 +182,7 @@ button:disabled{cursor:not-allowed;opacity:.5}
 .account-control button{width:25px;height:25px;border:0;border-radius:7px;background:#29233e;color:#d7caff;cursor:pointer;font-size:15px}
 .account-control button:hover{background:#44345f}
 @media(max-width:720px){.auth-card{padding:29px 22px 23px;border-radius:20px}.auth-card h1{font-size:27px}.account-control{max-width:34px;padding:4px;gap:0;border:0;background:transparent}.account-control span{display:none}.account-control button{width:30px;height:30px}}
+
+/* Selected ZENTRO logo mark */
+.brand-logo{width:42px;height:42px;display:block;flex:0 0 42px;object-fit:contain;filter:drop-shadow(0 5px 14px rgba(145,60,255,.28))}
+.auth-brand .brand-logo{width:46px;height:46px;flex-basis:46px}
